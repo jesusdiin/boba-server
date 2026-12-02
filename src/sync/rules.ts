@@ -30,6 +30,7 @@ const VERSIONED: Readonly<Record<string, string>> = {
   'modifier_group.upserted': 'modifier_group',
   'modifier_option.upserted': 'modifier_option',
   'supply.upserted': 'supply',
+  'partner.upserted': 'partner',
   'user.created': 'user',
   'user.updated': 'user',
   'incoming_order.created': 'incoming_order',
@@ -107,8 +108,22 @@ async function rewriteShiftIds(tx: Tx, branchId: string, type: string, p: Payloa
     case 'incoming_order.created':
     case 'incoming_order.cancelled':
     case 'incoming_order.prep_changed':
+    case 'partner_settlement.created':
       await fix(p);
       return;
+  }
+}
+
+/// Campos de tercero (consignación) de un producto. Una app anterior a la
+/// función no los manda: al editar el producto no debe borrarle el dueño.
+const PARTNER_KEYS = ['partnerId', 'partnerShareMode', 'partnerShareValue'] as const;
+
+async function keepStoredPartner(tx: Tx, branchId: string, id: string, p: Payload) {
+  if (PARTNER_KEYS.every((key) => key in p)) return;
+  const stored = obj((await stateOf(tx, branchId, 'product', id))?.row);
+  if (!stored) return;
+  for (const key of PARTNER_KEYS) {
+    if (!(key in p) && key in stored) p[key] = stored[key];
   }
 }
 
@@ -228,6 +243,9 @@ export async function applyRules(
     }
   }
   await rewriteShiftIds(tx, branchId, event.type, payload);
+  if (event.type === 'product.upserted') {
+    await keepStoredPartner(tx, branchId, event.aggregateId, payload);
+  }
   if (event.type === 'user.created' || event.type === 'user.updated') {
     await normalizeBranchIds(tx, device, event.aggregateId, payload);
   }
@@ -654,6 +672,52 @@ async function projectSupply(
   });
 }
 
+async function projectPartner(
+  tx: Tx,
+  branchId: string,
+  seq: bigint,
+  row: Payload,
+  id: string,
+) {
+  const data = {
+    name: str(row.name),
+    settleMode: str(row.settleMode),
+    isActive: bool(row.isActive),
+    version: versionOf(row),
+    row: json(row),
+    lastServerSeq: seq,
+  };
+  await tx.branchPartner.upsert({
+    where: { branchId_id: { branchId, id } },
+    create: { branchId, id, ...data },
+    update: data,
+  });
+}
+
+async function projectPartnerSettlement(
+  tx: Tx,
+  branchId: string,
+  seq: bigint,
+  row: Payload,
+  id: string,
+) {
+  const data = {
+    partnerId: str(row.partnerId),
+    amountCents: int(row.amountCents),
+    method: str(row.method),
+    shiftId: str(row.shiftId),
+    businessDate: str(row.businessDate),
+    createdAtUtc: date(row.createdAtUtc),
+    row: json(row),
+    lastServerSeq: seq,
+  };
+  await tx.branchPartnerSettlement.upsert({
+    where: { branchId_id: { branchId, id } },
+    create: { branchId, id, ...data },
+    update: data,
+  });
+}
+
 async function projectUser(
   tx: Tx,
   branchId: string,
@@ -953,6 +1017,12 @@ export async function project(
     case 'supply.upserted':
       await projectSupply(tx, branchId, serverSeq, row, id);
       break;
+    case 'partner.upserted':
+      await projectPartner(tx, branchId, serverSeq, row, id);
+      break;
+    case 'partner_settlement.created':
+      await projectPartnerSettlement(tx, branchId, serverSeq, row, id);
+      break;
     case 'user.created':
     case 'user.updated':
       await projectUser(tx, branchId, serverSeq, row, id);
@@ -1049,6 +1119,8 @@ export async function rebuildProjections(
       await tx.branchModifierOption.deleteMany({ where });
       await tx.branchProductModifierGroup.deleteMany({ where });
       await tx.branchSupply.deleteMany({ where });
+      await tx.branchPartner.deleteMany({ where });
+      await tx.branchPartnerSettlement.deleteMany({ where });
       await tx.branchUser.deleteMany({ where });
       await tx.branchShift.deleteMany({ where });
       await tx.branchSale.deleteMany({ where });

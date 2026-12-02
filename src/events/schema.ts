@@ -9,6 +9,9 @@ export const EVENT_SCHEMA_VERSIONS: Readonly<Record<string, number>> = {
   'cash_movement.created': 1,
   'supply_movement.created': 1,
   'supply.upserted': 1,
+  // Productos de terceros (consignación): el tercero y cada pago que se le hace.
+  'partner.upserted': 1,
+  'partner_settlement.created': 1,
   'incoming_order.created': 2,
   'incoming_order.cancelled': 2,
   'incoming_order.prep_changed': 1,

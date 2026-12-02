@@ -57,6 +57,8 @@ export function snapshotRouter(db: Db): Router {
           cashMovements,
           supplyMovements,
           incomingOrders,
+          partners,
+          partnerSettlements,
         ] = await Promise.all([
           tx.branchCategory.findMany({
             where: { branchId },
@@ -133,6 +135,16 @@ export function snapshotRouter(db: Db): Router {
             select: { row: true },
             orderBy: { id: 'asc' },
           }),
+          tx.branchPartner.findMany({
+            where: { branchId },
+            select: { row: true },
+            orderBy: { id: 'asc' },
+          }),
+          tx.branchPartnerSettlement.findMany({
+            where: { branchId },
+            select: { row: true },
+            orderBy: { id: 'asc' },
+          }),
         ]);
 
         // El tema de la sucursal no es una proyección: es el último
@@ -177,6 +189,8 @@ export function snapshotRouter(db: Db): Router {
           cash_movements: rowsOf(cashMovements),
           supply_movements: rowsOf(supplyMovements),
           incoming_orders: rowsOf(incomingOrders),
+          partners: rowsOf(partners),
+          partner_settlements: rowsOf(partnerSettlements),
         };
 
         // Si hay eventos pero ninguna proyección, falta el backfill. Mejor

@@ -124,6 +124,8 @@ model Branch {
   projectionModifierOptions       BranchModifierOption[]
   projectionProductModifierGroups BranchProductModifierGroup[]
   projectionSupplies              BranchSupply[]
+  projectionPartners              BranchPartner[]
+  projectionPartnerSettlements    BranchPartnerSettlement[]
   projectionUsers                 BranchUser[]
   projectionShifts                BranchShift[]
   projectionSales                 BranchSale[]
@@ -386,6 +388,43 @@ model BranchSupply {
   @@id([branchId, id])
   @@index([branchId, category, sortOrder])
   @@map("branch_supplies")
+}
+
+/// Tercero (consignación): dueño de productos que se venden en la sucursal.
+model BranchPartner {
+  branchId      String   @map("branch_id") @db.Uuid
+  id            String
+  name          String?
+  settleMode    String?  @map("settle_mode")
+  isActive      Boolean? @map("is_active")
+  version       Int      @default(0)
+  row           Json     @db.JsonB
+  lastServerSeq BigInt   @map("last_server_seq")
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@id([branchId, id])
+  @@map("branch_partners")
+}
+
+/// Pago a un tercero (solo se agregan).
+model BranchPartnerSettlement {
+  branchId      String    @map("branch_id") @db.Uuid
+  id            String
+  partnerId     String?   @map("partner_id")
+  amountCents   Int?      @map("amount_cents")
+  method        String?
+  shiftId       String?   @map("shift_id")
+  businessDate  String?   @map("business_date")
+  createdAtUtc  DateTime? @map("created_at_utc") @db.Timestamptz(3)
+  row           Json      @db.JsonB
+  lastServerSeq BigInt    @map("last_server_seq")
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@id([branchId, id])
+  @@index([branchId, partnerId])
+  @@map("branch_partner_settlements")
 }
 
 model BranchUser {

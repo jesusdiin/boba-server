@@ -33,6 +33,13 @@ export async function copyCatalog(
       aggregateType: 'supply',
       rows: await tx.branchSupply.findMany({ where: from, orderBy: { id: 'asc' } }),
     },
+    // Los productos de terceros apuntan a su tercero (sin sus pagos: los
+    // saldos son de cada sucursal).
+    {
+      type: 'partner.upserted',
+      aggregateType: 'partner',
+      rows: await tx.branchPartner.findMany({ where: from, orderBy: { id: 'asc' } }),
+    },
     {
       type: 'product.upserted',
       aggregateType: 'product',

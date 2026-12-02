@@ -108,6 +108,11 @@ export function actorAndPermission(
       return { actor: str(payload.actorUserId), permission: 'manageCatalog' };
     case 'supply.upserted':
       return { actor: str(payload.actorUserId), permission: 'inventoryAdjust' };
+    case 'partner.upserted':
+      return { actor: str(payload.actorUserId), permission: 'manageCatalog' };
+    // Pagarle a un tercero es dinero de la caja, como cerrar el turno.
+    case 'partner_settlement.created':
+      return { actor: str(payload.userId), permission: 'cashShift' };
     default:
       return null;
   }
@@ -125,4 +130,5 @@ export const ACTOR_REQUIRED_TYPES: ReadonlySet<string> = new Set([
   'product_modifier_group.upserted',
   'product_modifier_group.removed',
   'supply.upserted',
+  'partner.upserted',
 ]);
