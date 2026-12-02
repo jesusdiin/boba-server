@@ -468,7 +468,8 @@ export function opsRouter(
 
   // --- Avisos (notificaciones push) ---------------------------------------------
 
-  router.get('/push/stats', async (_req, res) => {
+  router.get('/push/stats', async (req, res) => {
+    const organizationId = z.string().uuid().optional().parse(req.query.organizationId);
     const since = new Date(Date.now() - 14 * DAY_MS);
     const [total, linked, recent] = await Promise.all([
       db.pushToken.count(),
@@ -481,8 +482,30 @@ export function opsRouter(
       linked,
       anonymous: total - linked,
       seenLast14Days: recent,
+      ...(organizationId ? { organization: await orgPushReach(organizationId) } : {}),
     });
   });
+
+  /// A cuántos equipos de un negocio les llegaría un aviso del panel (mismo
+  /// filtro que `POST /push/campaigns`) y con qué versión de la app están.
+  async function orgPushReach(organizationId: string) {
+    const [installs, mutedNews, versions] = await Promise.all([
+      db.pushToken.count({ where: { organizationId } }),
+      db.pushToken.count({ where: { organizationId, mutedTopics: { has: 'news' } } }),
+      db.pushToken.groupBy({
+        by: ['appVersion'],
+        where: { organizationId },
+        _count: { _all: true },
+        orderBy: { appVersion: 'desc' },
+      }),
+    ]);
+    return {
+      installs,
+      mutedNews,
+      reachable: installs - mutedNews,
+      versions: versions.map((v) => ({ appVersion: v.appVersion, count: v._count._all })),
+    };
+  }
 
   router.get('/push/campaigns', async (_req, res) => {
     const campaigns = await db.pushCampaign.findMany({

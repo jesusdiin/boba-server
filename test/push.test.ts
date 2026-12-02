@@ -152,6 +152,32 @@ describe('avisos desde el panel (/v1/ops/push)', () => {
     expect(list.body.campaigns[0].organizationName).toBeTruthy();
   });
 
+  it('alcance por negocio: equipos, Novedades apagadas y versiones', async () => {
+    const a = await t.pairedDevice();
+    const empty = await t.pairedDevice();
+    await register(t.app, fcm(1), a.token);
+    await request(t.app)
+      .put('/v1/push/token')
+      .set('authorization', `Bearer ${a.token}`)
+      .send({ token: fcm(2), platform: 'android', appVersion: '1.0.11+13', mutedTopics: ['news'] });
+    const agent = await signedIn(t);
+
+    const reach = await agent.get(`/v1/ops/push/stats?organizationId=${a.orgId}`);
+    expect(reach.body.organization).toEqual({
+      installs: 2,
+      mutedNews: 1,
+      reachable: 1,
+      versions: [
+        { appVersion: '1.2.0+7', count: 1 },
+        { appVersion: '1.0.11+13', count: 1 },
+      ],
+    });
+    const none = await agent.get(`/v1/ops/push/stats?organizationId=${empty.orgId}`);
+    expect(none.body.organization).toMatchObject({ installs: 0, reachable: 0, versions: [] });
+    expect((await agent.get('/v1/ops/push/stats')).body.organization).toBeUndefined();
+    expect((await agent.get('/v1/ops/push/stats?organizationId=x')).status).toBe(400);
+  });
+
   it('valida: negocio requerido, textos largos, nadie a quien mandar', async () => {
     const agent = await signedIn(t);
     const noOrg = await agent
