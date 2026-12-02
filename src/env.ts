@@ -30,6 +30,19 @@ const Env = z.object({
         .map((o) => o.trim())
         .filter(Boolean),
     ),
+  /// Orígenes de la landing (separados por comas) que pueden mandar el
+  /// formulario de acceso anticipado (`POST /v1/access-requests`).
+  LANDING_ORIGIN: z
+    .string()
+    .default('https://boba.diino.mx')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean),
+    ),
+  /// A quién llega el aviso de cada solicitud de acceso.
+  ACCESS_NOTIFY_EMAIL: z.string().email().default('bobapos@diino.mx'),
   /// Precio mensual por plan (centavos MXN) para el MRR estimado del panel.
   PLAN_PRICE_PRO_CENTS: z.coerce.number().int().min(0).default(14900),
   PLAN_PRICE_MAX_CENTS: z.coerce.number().int().min(0).default(34900),

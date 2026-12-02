@@ -45,6 +45,7 @@ import { rebuildProjections } from '../sync/rules.js';
 import type { PushSender } from '../push/sender.js';
 import { sha256 } from '../tokens.js';
 import { MemoryThrottle, type Throttle } from '../throttle.js';
+import { ACCESS_STATUSES } from './access.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -555,6 +556,32 @@ export function opsRouter(
       failed: result.failed,
     });
     res.status(201).json({ ...campaign, removed: result.invalidTokens.length });
+  });
+
+  // --- Acceso anticipado (formulario de la landing) -------------------------------
+
+  router.get('/access-requests', async (req, res) => {
+    const status = z.enum(ACCESS_STATUSES).optional().parse(req.query.status);
+    const requests = await db.accessRequest.findMany({
+      where: status ? { status } : {},
+      orderBy: { createdAt: 'desc' },
+      take: 500,
+    });
+    res.json({ requests });
+  });
+
+  router.patch('/access-requests/:id', async (req, res) => {
+    const id = z.string().uuid().parse(req.params.id);
+    const { status } = z.object({ status: z.enum(ACCESS_STATUSES) }).parse(req.body);
+    const found = await db.accessRequest.findUnique({ where: { id } });
+    if (!found) throw notFound('Solicitud no encontrada');
+    const updated = await db.accessRequest.update({ where: { id }, data: { status } });
+    await audit(req.operator!.id, 'access_request_status', null, {
+      email: found.email,
+      from: found.status,
+      to: status,
+    });
+    res.json(updated);
   });
 
   return router;

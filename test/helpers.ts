@@ -18,6 +18,8 @@ import { MemoryThrottle } from '../src/throttle.js';
 export const ADMIN_KEY = process.env.ADMIN_API_KEY ?? '';
 /// Origen del panel del operador en los tests (CORS de `/v1/ops`).
 export const PANEL_ORIGIN = 'http://panel.test';
+/// Origen de la landing en los tests (CORS de `/v1/access-requests`).
+export const LANDING_ORIGIN = 'http://landing.test';
 
 /// App + DB de pruebas; las tablas se vacían antes de cada test.
 export function setupTestApp({
@@ -27,6 +29,7 @@ export function setupTestApp({
   couponFailures = 1000,
   pushSender = new FakePushSender(),
   pushRegistrations = 1000,
+  accessRequests = 1000,
 }: {
   billing?: BillingConfig;
   requireEventActor?: boolean;
@@ -35,6 +38,8 @@ export function setupTestApp({
   /// `null`: sin Firebase configurado.
   pushSender?: PushSender | null;
   pushRegistrations?: number;
+  /// Solicitudes de acceso por IP antes del freno.
+  accessRequests?: number;
 } = {}) {
   const db = createDb(process.env.DATABASE_URL ?? '');
   const logger = pino({ level: 'silent' });
@@ -59,6 +64,11 @@ export function setupTestApp({
       push: pushSender ?? undefined,
     },
     pushThrottle: new MemoryThrottle(pushRegistrations),
+    access: {
+      origins: [LANDING_ORIGIN],
+      notifyEmail: 'avisos@boba.test',
+      throttle: new MemoryThrottle(accessRequests),
+    },
   });
 
   // Servidor HTTP real (puerto efímero) solo para los tests de WebSocket.
@@ -83,7 +93,7 @@ export function setupTestApp({
         'branch_incoming_orders, branch_products, branch_product_modifier_groups, ' +
         'branch_modifier_options, branch_modifier_groups, branch_categories, ' +
         'branch_supplies, branch_users, events, media, device_pairing_codes, devices, ' +
-        'branches, billing_events, owner_accounts, email_codes, coupon_redemptions, coupons, rate_limits, push_tokens, push_campaigns, organizations, operator_audit, operator_sessions, ' +
+        'branches, billing_events, owner_accounts, email_codes, coupon_redemptions, coupons, rate_limits, push_tokens, push_campaigns, access_requests, organizations, operator_audit, operator_sessions, ' +
         'operators RESTART IDENTITY CASCADE',
     );
   });

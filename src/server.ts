@@ -32,6 +32,7 @@ const throttles = {
   account: new DbThrottle(db, 'account', 3, 15 * MIN),
   coupon: new DbThrottle(db, 'coupon', 10, 15 * MIN),
   push: new DbThrottle(db, 'push', 30, 15 * MIN),
+  access: new DbThrottle(db, 'access', 5, 60 * MIN),
 };
 const purge = setInterval(() => {
   purgeExpiredThrottles(db).catch((err: unknown) =>
@@ -80,6 +81,11 @@ const app = createApp({
   accountThrottle: throttles.account,
   couponThrottle: throttles.coupon,
   pushThrottle: throttles.push,
+  access: {
+    origins: env.LANDING_ORIGIN,
+    notifyEmail: env.ACCESS_NOTIFY_EMAIL,
+    throttle: throttles.access,
+  },
   ops: {
     throttle: throttles.ops,
     push,

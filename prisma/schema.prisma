@@ -50,13 +50,13 @@ model Organization {
   billingSource      BillingSource      @default(manual) @map("billing_source")
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  branches Branch[]
-  devices  Device[]
-  events   Event[]
-  media    Media[]
-  billingEvents BillingEvent[]
-  ownerAccounts OwnerAccount[]
-  emailCodes    EmailCode[]
+  branches          Branch[]
+  devices           Device[]
+  events            Event[]
+  media             Media[]
+  billingEvents     BillingEvent[]
+  ownerAccounts     OwnerAccount[]
+  emailCodes        EmailCode[]
   couponRedemptions CouponRedemption[]
 
   @@map("organizations")
@@ -96,11 +96,11 @@ model Media {
 }
 
 model Branch {
-  id             String   @id @default(uuid()) @db.Uuid
-  organizationId String   @map("organization_id") @db.Uuid
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
   name           String
-  timezoneId     String   @default("America/Mexico_City") @map("timezone_id")
-  currencyCode   String   @default("MXN") @map("currency_code")
+  timezoneId     String    @default("America/Mexico_City") @map("timezone_id")
+  currencyCode   String    @default("MXN") @map("currency_code")
   /// Contacto (`branch.details_set`), para el ticket y el kiosco.
   address        String?
   phone          String?
@@ -108,7 +108,7 @@ model Branch {
   instagram      String?
   /// `setAtUtc` del último `branch.details_set` aplicado (gana el más nuevo).
   detailsSetAt   DateTime? @map("details_set_at") @db.Timestamptz(3)
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization Organization        @relation(fields: [organizationId], references: [id])
   devices      Device[]
@@ -164,8 +164,8 @@ model Device {
   branch       Branch       @relation(fields: [branchId], references: [id])
   events       Event[]
 
-  @@index([branchId])
   @@unique([branchId, folioPrefix])
+  @@index([branchId])
   @@map("devices")
 }
 
@@ -250,12 +250,12 @@ model ShiftAlias {
 /// Conflictos aceptados pero dignos de revisión (doble cobro, cierre de turno
 /// descartado al fusionar).
 model SyncConflict {
-  id        String   @id @default(uuid()) @db.Uuid
-  branchId  String   @map("branch_id") @db.Uuid
-  kind      String
-  eventId   String   @map("event_id") @db.Uuid
-  details   Json     @db.JsonB
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id               String    @id @default(uuid()) @db.Uuid
+  branchId         String    @map("branch_id") @db.Uuid
+  kind             String
+  eventId          String    @map("event_id") @db.Uuid
+  details          Json      @db.JsonB
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   /// Revisado desde la app por un admin/Dueño de la sucursal.
   reviewedAt       DateTime? @map("reviewed_at") @db.Timestamptz(3)
   reviewedByUserId String?   @map("reviewed_by_user_id") @db.Uuid
@@ -737,18 +737,18 @@ model RateLimit {
 /// se registró sin token de equipo; si no, ligada a su negocio y equipo.
 model PushToken {
   /// Id de instalación de Firebase (FID) que manda la app.
-  token          String    @id
+  token          String   @id
   /// `android` | `ios`.
   platform       String
-  appVersion     String?   @map("app_version")
+  appVersion     String?  @map("app_version")
   locale         String?
-  organizationId String?   @map("organization_id") @db.Uuid
-  deviceId       String?   @map("device_id") @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  deviceId       String?  @map("device_id") @db.Uuid
   /// Tipos de aviso que la instalación apagó (`orders`, `shifts`, `stock`,
   /// `news`). Vacío = todos; las apps sin preferencias reciben todo.
-  mutedTopics    String[]  @default([]) @map("muted_topics")
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastSeenAt     DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  mutedTopics    String[] @default([]) @map("muted_topics")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt     DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
 
   @@index([organizationId])
   @@map("push_tokens")
@@ -770,4 +770,26 @@ model PushCampaign {
 
   @@index([createdAt])
   @@map("push_campaigns")
+}
+
+/// Solicitudes de acceso anticipado desde la landing (beta cerrada). Una por
+/// correo: volver a mandar el formulario la actualiza.
+model AccessRequest {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  /// Correo de la cuenta de Google (con él se invita en Play). En minúsculas.
+  email     String   @unique
+  whatsapp  String?
+  business  String
+  city      String
+  /// `android` | `ipad` | `iphone`.
+  device    String
+  /// `new` | `invited` | `discarded`.
+  status    String   @default("new")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("access_requests")
 }

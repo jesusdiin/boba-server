@@ -18,6 +18,7 @@ import {
 } from './routes/billing.js';
 import { opsCors } from './auth/operatorAuth.js';
 import type { Prices } from './ops/stats.js';
+import { accessRouter, landingCors } from './routes/access.js';
 import { opsRouter } from './routes/ops.js';
 import { orgRouter } from './routes/org.js';
 import { branchRouter } from './routes/branch.js';
@@ -54,6 +55,9 @@ export interface AppDeps {
   accountThrottle?: Throttle;
   /// Cupones inexistentes por equipo (pruebas).
   couponThrottle?: Throttle;
+  /// Formulario de acceso anticipado de la landing: sus orígenes (CORS), a
+  /// quién avisar y el freno por IP.
+  access?: { origins?: string[]; notifyEmail?: string; throttle?: Throttle };
   /// `app.set('trust proxy', …)`: de quién se cree `X-Forwarded-For`.
   trustProxy?: string | number | boolean;
 }
@@ -83,6 +87,7 @@ export function createApp({
   couponThrottle,
   trustProxy = false,
   pushThrottle,
+  access = {},
 }: AppDeps): Express {
   const app = express();
   // Detrás de nginx: la IP real del cliente (frenos por IP).
@@ -111,6 +116,17 @@ export function createApp({
   app.use('/v1/devices', devicesRouter(db, pairingThrottle));
   // Público: también se registran las instalaciones sin nube.
   app.use('/v1/push', pushRouter(db, pushThrottle));
+  // Público: el formulario de acceso anticipado de la landing.
+  app.use(
+    '/v1/access-requests',
+    landingCors(access.origins ?? []),
+    accessRouter(db, {
+      mailer: mailer ?? new ConsoleMailer(logger),
+      logger,
+      notifyEmail: access.notifyEmail ?? 'bobapos@diino.mx',
+      throttle: access.throttle,
+    }),
+  );
   app.use(
     '/v1/signup',
     signupRouter(db, { enabled: signupEnabled, throttle: signupThrottle }),
