@@ -42,10 +42,14 @@ const VERSIONED: Readonly<Record<string, string>> = {
 
 /// Temas de la app (`AppThemeId` en boba_pos/lib/core/theme/app_themes.dart).
 const THEMES: ReadonlySet<string> = new Set(['boba', 'minimal', 'dark']);
-/// Variante de `dark`: `neutral` = Grafito (oscuro sin rosa). Viaja aparte
-/// para que las apps anteriores, que solo conocen los tres temas, lo apliquen
-/// como Oscuro en vez de detener su sync.
-const THEME_TONES: ReadonlySet<string> = new Set(['neutral']);
+/// Variantes de un tema base (`AppThemeId.toWire` en la app). Viajan aparte
+/// para que las apps anteriores, que solo conocen los tres temas, apliquen el
+/// base en vez de detener su sync: `dark` + `neutral` = Grafito, `dark` +
+/// `espresso` = Espresso, `boba` + `coffee` = Café.
+const THEME_TONES: Readonly<Record<string, ReadonlySet<string>>> = {
+  dark: new Set(['neutral', 'espresso']),
+  boba: new Set(['coffee']),
+};
 
 /// Tipografías (`AppFontId` en boba_pos/lib/core/theme/app_fonts.dart).
 const FONTS: ReadonlySet<string> = new Set(['classic', 'editorial', 'modern']);
@@ -73,7 +77,12 @@ function rowOf(payload: Payload): Payload {
   return row;
 }
 
-export async function stateOf(tx: Tx, branchId: string, aggregateType: string, id: string) {
+export async function stateOf(
+  tx: Tx,
+  branchId: string,
+  aggregateType: string,
+  id: string,
+) {
   return tx.aggregateState.findUnique({
     where: {
       branchId_aggregateType_aggregateId: { branchId, aggregateType, aggregateId: id },
@@ -172,7 +181,10 @@ async function checkReversal(
     payload.amountCents !== original.amountCents ||
     inflow(payload.kind) === inflow(original.kind)
   ) {
-    return reject('invalid_event', 'La cancelación debe tener el mismo monto y signo contrario');
+    return reject(
+      'invalid_event',
+      'La cancelación debe tener el mismo monto y signo contrario',
+    );
   }
   const existing = await tx.branchCashMovement.findFirst({
     where: { branchId, row: { path: ['reversesId'], equals: originalId } },
@@ -212,8 +224,10 @@ export async function applyRules(
     return reject('kiosk_forbidden', 'Un dispositivo en modo kiosco solo envía pedidos');
   }
   if (event.type === 'branch.details_set') {
-    const name = (v: unknown) => typeof v === 'string' && v.trim().length > 0 && v.length <= 80;
-    const optional = (v: unknown) => v == null || (typeof v === 'string' && v.length <= 200);
+    const name = (v: unknown) =>
+      typeof v === 'string' && v.trim().length > 0 && v.length <= 80;
+    const optional = (v: unknown) =>
+      v == null || (typeof v === 'string' && v.length <= 200);
     if (
       !name(payload.businessName) ||
       !name(payload.branchName) ||
@@ -233,7 +247,7 @@ export async function applyRules(
     }
     if (
       payload.tone != null &&
-      (payload.theme !== 'dark' || !THEME_TONES.has(String(payload.tone)))
+      !THEME_TONES[String(payload.theme)]?.has(String(payload.tone))
     ) {
       return reject('invalid_event', 'Variante de tema inválida');
     }
@@ -264,12 +278,26 @@ export async function applyRules(
     let permission = required.permission;
     if (
       event.type === 'product.upserted' &&
-      (await onlyChanged(tx, branchId, 'product', event.aggregateId, payload, 'isSoldOut'))
+      (await onlyChanged(
+        tx,
+        branchId,
+        'product',
+        event.aggregateId,
+        payload,
+        'isSoldOut',
+      ))
     ) {
       permission = 'markSoldOut';
     } else if (
       event.type === 'supply.upserted' &&
-      (await onlyChanged(tx, branchId, 'supply', event.aggregateId, payload, 'unitCostCents'))
+      (await onlyChanged(
+        tx,
+        branchId,
+        'supply',
+        event.aggregateId,
+        payload,
+        'unitCostCents',
+      ))
     ) {
       permission = 'inventoryEntries';
     }
@@ -288,7 +316,10 @@ export async function applyRules(
       const after = branchIdsOf(payload.branchIds ?? obj(target?.row)?.branchIds);
       const multi = before.length > 1 || after.length > 1;
       if (multi && role !== 'owner') {
-        return reject('forbidden', 'Solo un Dueño edita a un usuario de varias sucursales');
+        return reject(
+          'forbidden',
+          'Solo un Dueño edita a un usuario de varias sucursales',
+        );
       }
     }
     // El nombre del negocio es de la organización: solo el Dueño lo cambia
@@ -306,7 +337,10 @@ export async function applyRules(
     ACTOR_REQUIRED_TYPES.has(event.type) &&
     !(await isBranchBootstrap(tx, device))
   ) {
-    return reject('actor_required', 'El cambio no dice qué usuario lo hizo; actualiza la app');
+    return reject(
+      'actor_required',
+      'El cambio no dice qué usuario lo hizo; actualiza la app',
+    );
   }
 
   switch (event.type) {
@@ -322,7 +356,11 @@ export async function applyRules(
       if (winner) {
         await tx.shiftAlias.upsert({
           where: { branchId_fromShiftId: { branchId, fromShiftId: event.aggregateId } },
-          create: { branchId, fromShiftId: event.aggregateId, intoShiftId: winner.aggregateId },
+          create: {
+            branchId,
+            fromShiftId: event.aggregateId,
+            intoShiftId: winner.aggregateId,
+          },
           update: { intoShiftId: winner.aggregateId },
         });
         return reject('shift_conflict', 'Ya hay un turno abierto en la sucursal', {
@@ -340,7 +378,10 @@ export async function applyRules(
             branchId,
             kind: 'shift_close_discarded',
             eventId: event.eventId,
-            details: { closed: rowOf(payload), mergedInto: into } as Prisma.InputJsonValue,
+            details: {
+              closed: rowOf(payload),
+              mergedInto: into,
+            } as Prisma.InputJsonValue,
           },
         });
         return reject('shift_merged', 'El turno se fusionó con el de la sucursal', {
@@ -434,7 +475,9 @@ export function branchIdsOf(value: unknown): string[] {
       return [];
     }
   }
-  return Array.isArray(list) ? list.filter((v): v is string => typeof v === 'string') : [];
+  return Array.isArray(list)
+    ? list.filter((v): v is string => typeof v === 'string')
+    : [];
 }
 
 /// Deja `branchIds` en sucursales de la organización, con la de origen
@@ -465,7 +508,9 @@ async function normalizeBranchIds(
       })
     ).map((b) => b.id),
   );
-  const ids = [...new Set([device.branchId, ...wanted])].filter((id) => ours.has(id)).sort();
+  const ids = [...new Set([device.branchId, ...wanted])]
+    .filter((id) => ours.has(id))
+    .sort();
   payload.branchIds = ids.length > 1 ? ids : null;
 }
 
@@ -799,12 +844,7 @@ async function projectSale(
   });
 }
 
-async function projectSaleItem(
-  tx: Tx,
-  branchId: string,
-  seq: bigint,
-  row: Payload,
-) {
+async function projectSaleItem(tx: Tx, branchId: string, seq: bigint, row: Payload) {
   const id = str(row.id);
   const saleId = str(row.saleId);
   if (!id || !saleId) return;
@@ -852,12 +892,7 @@ async function projectSaleItemModifier(
   });
 }
 
-async function projectPayment(
-  tx: Tx,
-  branchId: string,
-  seq: bigint,
-  row: Payload,
-) {
+async function projectPayment(tx: Tx, branchId: string, seq: bigint, row: Payload) {
   const id = str(row.id);
   const saleId = str(row.saleId);
   if (!id || !saleId) return;
@@ -1038,7 +1073,8 @@ export async function project(
       break;
     case 'sale.created': {
       const sale = obj(payload.sale);
-      if (sale) await projectSale(tx, branchId, serverSeq, sale, str(sale.id) ?? aggregateId);
+      if (sale)
+        await projectSale(tx, branchId, serverSeq, sale, str(sale.id) ?? aggregateId);
       for (const item of rows(payload.items)) {
         await projectSaleItem(tx, branchId, serverSeq, item);
       }
@@ -1084,7 +1120,8 @@ async function projectBranchDetails(tx: Tx, branchId: string, p: Payload) {
   const setAt = new Date(String(p.setAtUtc));
   const branch = await tx.branch.findUnique({ where: { id: branchId } });
   if (!branch || (branch.detailsSetAt && setAt <= branch.detailsSetAt)) return;
-  const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const text = (v: unknown): string | null =>
+    typeof v === 'string' && v.trim() ? v.trim() : null;
   await tx.branch.update({
     where: { id: branchId },
     data: {
@@ -1106,7 +1143,12 @@ async function projectBranchDetails(tx: Tx, branchId: string, p: Payload) {
 /// guardados ya pasaron las reglas). Los alias de turno no se reconstruyen:
 /// son decisiones del árbitro, no derivables del log.
 export async function rebuildProjections(
-  db: { $transaction: <T>(fn: (tx: Tx) => Promise<T>, opts?: { timeout?: number }) => Promise<T> },
+  db: {
+    $transaction: <T>(
+      fn: (tx: Tx) => Promise<T>,
+      opts?: { timeout?: number },
+    ) => Promise<T>;
+  },
   branchId?: string,
 ): Promise<number> {
   const where = branchId ? { branchId } : {};
@@ -1140,7 +1182,14 @@ export async function rebuildProjections(
         });
         if (page.length === 0) break;
         for (const e of page) {
-          await project(tx, e.branchId, e.type, e.aggregateId, e.payload as Payload, e.serverSeq);
+          await project(
+            tx,
+            e.branchId,
+            e.type,
+            e.aggregateId,
+            e.payload as Payload,
+            e.serverSeq,
+          );
           count++;
         }
         after = page.at(-1)!.serverSeq;

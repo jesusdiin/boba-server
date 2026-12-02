@@ -52,14 +52,27 @@ describe('branch.theme_set (tema de la sucursal)', () => {
     expect(snapshot.body.branchTheme).toMatchObject({ theme: 'dark', tone: 'neutral' });
   });
 
-  it('rechaza una variante desconocida o fuera de Oscuro', async () => {
+  it('Café (boba + coffee) y Espresso (dark + espresso) se aceptan', async () => {
+    const { token, branchId } = await t.pairedDevice();
+    const res = await t.push(token, [
+      themeSet(branchId, 'boba', '2026-11-05T15:00:00.000Z', { tone: 'coffee' }),
+      themeSet(branchId, 'dark', '2026-11-05T15:01:00.000Z', { tone: 'espresso' }),
+    ]);
+    expect(res.body.accepted).toHaveLength(2);
+    const snapshot = await t.snapshot(token, branchId);
+    expect(snapshot.body.branchTheme).toMatchObject({ theme: 'dark', tone: 'espresso' });
+  });
+
+  it('rechaza una variante desconocida o de otro tema base', async () => {
     const { token, branchId } = await t.pairedDevice();
     const at = '2026-11-05T15:00:00.000Z';
     const bad = await t.push(token, [
       themeSet(branchId, 'dark', at, { tone: 'sepia' }),
       themeSet(branchId, 'minimal', at, { tone: 'neutral' }),
+      themeSet(branchId, 'minimal', at, { tone: 'coffee' }),
+      themeSet(branchId, 'boba', at, { tone: 'espresso' }),
     ]);
-    expect(bad.body.rejected).toHaveLength(2);
+    expect(bad.body.rejected).toHaveLength(4);
     expect(bad.body.rejected[0]).toMatchObject({ code: 'invalid_event' });
   });
 
