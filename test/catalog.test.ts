@@ -62,3 +62,57 @@ describe('catálogo: quitar un grupo de un producto', () => {
     expect(roleCan('waiter', 'markSoldOut')).toBe(false);
   });
 });
+
+describe('grupos de sabores y extras: dueño por producto', () => {
+  const group = (id: string, productId: string | null | undefined, version: number, name = 'Sabor') =>
+    envelope('modifier_group.upserted', 'modifier_group', id, {
+      v: 2,
+      id,
+      name,
+      minSelect: 1,
+      maxSelect: 1,
+      sortOrder: 0,
+      isActive: true,
+      version,
+      createdAtUtc: '2026-08-20T15:00:00.000Z',
+      updatedAtUtc: '2026-08-20T15:00:00.000Z',
+      ...(productId === undefined ? {} : { productId }),
+    });
+
+  it('v2 guarda el dueño del grupo', async () => {
+    const a = await t.pairedDevice();
+    const product = randomUUID();
+    const id = randomUUID();
+    expect((await t.push(a.token, [group(id, product, 1)])).body.accepted).toHaveLength(1);
+    const row = await t.db.branchModifierGroup.findUnique({
+      where: { branchId_id: { branchId: a.branchId, id } },
+    });
+    expect(row?.productId).toBe(product);
+  });
+
+  it('un v1 de una app vieja (sin productId) no le quita el dueño', async () => {
+    const a = await t.pairedDevice();
+    const product = randomUUID();
+    const id = randomUUID();
+    await t.push(a.token, [group(id, product, 1)]);
+    // Versión más nueva, pero sin la clave productId: conserva el dueño.
+    const oldApp = envelope('modifier_group.upserted', 'modifier_group', id, {
+      v: 1,
+      id,
+      name: 'Sabor editado',
+      minSelect: 1,
+      maxSelect: 1,
+      sortOrder: 0,
+      isActive: true,
+      version: 2,
+      createdAtUtc: '2026-08-20T15:00:00.000Z',
+      updatedAtUtc: '2026-08-20T15:00:00.000Z',
+    });
+    expect((await t.push(a.token, [oldApp])).body.accepted).toHaveLength(1);
+    const row = await t.db.branchModifierGroup.findUnique({
+      where: { branchId_id: { branchId: a.branchId, id } },
+    });
+    expect(row?.name).toBe('Sabor editado');
+    expect(row?.productId).toBe(product);
+  });
+});

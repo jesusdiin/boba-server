@@ -616,11 +616,15 @@ async function projectModifierGroup(
   row: Payload,
   id: string,
 ) {
+  // v1 (apps viejas) no trae `productId`: `undefined` deja el dueño guardado.
+  const productId =
+    row.productId === undefined ? undefined : str(row.productId);
   const data = {
     name: str(row.name),
     minSelect: int(row.minSelect),
     maxSelect: int(row.maxSelect),
     sortOrder: int(row.sortOrder),
+    ...(productId === undefined ? {} : { productId }),
     version: versionOf(row),
     row: json(row),
     lastServerSeq: seq,

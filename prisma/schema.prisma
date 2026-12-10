@@ -350,6 +350,9 @@ model BranchModifierGroup {
   minSelect     Int?    @map("min_select")
   maxSelect     Int?    @map("max_select")
   sortOrder     Int?    @map("sort_order")
+  /// Producto dueño (v2 de `modifier_group.upserted`). Nulo en grupos de
+  /// versiones anteriores que aún no se han repartido.
+  productId     String? @map("product_id")
   version       Int     @default(0)
   row           Json    @db.JsonB
   lastServerSeq BigInt  @map("last_server_seq")
@@ -358,6 +361,7 @@ model BranchModifierGroup {
 
   @@id([branchId, id])
   @@index([branchId, sortOrder])
+  @@index([branchId, productId])
   @@map("branch_modifier_groups")
 }
 

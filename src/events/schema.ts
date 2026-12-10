@@ -21,7 +21,7 @@ export const EVENT_SCHEMA_VERSIONS: Readonly<Record<string, number>> = {
   'shift.closed': 1,
   'category.upserted': 1,
   'product.upserted': 1,
-  'modifier_group.upserted': 1,
+  'modifier_group.upserted': 2,
   'modifier_option.upserted': 1,
   'product_modifier_group.upserted': 1,
   'product_modifier_group.removed': 1,
