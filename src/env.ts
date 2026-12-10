@@ -41,6 +41,13 @@ const Env = z.object({
         .map((o) => o.trim())
         .filter(Boolean),
     ),
+  /// Origen público de la API (sin barra final). Con él se arma la URL del
+  /// enlace del kiosco que ve el admin en Ajustes.
+  PUBLIC_BASE_URL: z
+    .string()
+    .url()
+    .default('https://bobaserver.diino.mx')
+    .transform((v) => v.replace(/\/+$/, '')),
   /// A quién llega el aviso de cada solicitud de acceso.
   ACCESS_NOTIFY_EMAIL: z.string().email().default('bobapos@diino.mx'),
   /// Precio mensual por plan (centavos MXN) para el MRR estimado del panel.

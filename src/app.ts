@@ -22,8 +22,10 @@ import { accessRouter, landingCors } from './routes/access.js';
 import { opsRouter } from './routes/ops.js';
 import { orgRouter } from './routes/org.js';
 import { branchRouter } from './routes/branch.js';
+import { kioskLinkAdminRouter } from './routes/kioskLink.js';
+import { kioskLinkPublicRouter } from './routes/kioskLinkPublic.js';
 import { devicesRouter } from './routes/devices.js';
-import type { Throttle } from './throttle.js';
+import { MemoryThrottle, type Throttle } from './throttle.js';
 import { mediaRouter } from './routes/media.js';
 import type { PushSender } from './push/sender.js';
 import { pushRouter } from './routes/push.js';
@@ -41,6 +43,12 @@ export interface AppDeps {
   /// Registro de negocios desde la app (`POST /v1/signup`).
   signupEnabled?: boolean;
   signupThrottle?: Throttle;
+  /// Origen público de la API: con él se arma la URL del enlace del kiosco.
+  publicBaseUrl?: string;
+  /// Freno de peticiones del enlace público del kiosco (por IP).
+  kioskLinkThrottle?: Throttle;
+  /// Pedidos del enlace por IP: 10 por hora por defecto.
+  kioskOrderThrottle?: Throttle;
   /// Cobro en la app (RevenueCat); sin él, `/v1/billing/*` responde 503.
   billing?: BillingConfig;
   /// Rechazar cambios de usuarios/catálogo sin actor (`REQUIRE_EVENT_ACTOR`).
@@ -79,6 +87,9 @@ export function createApp({
   notifier = noopNotifier,
   signupEnabled = true,
   signupThrottle,
+  publicBaseUrl = 'http://localhost:4000',
+  kioskLinkThrottle = new MemoryThrottle(300, 15 * 60 * 1000),
+  kioskOrderThrottle = new MemoryThrottle(10, 60 * 60 * 1000),
   billing = {},
   requireEventActor = false,
   ops = {},
@@ -139,7 +150,22 @@ export function createApp({
     requireActivePlan,
     syncRouter(db, notifier, { requireActor: requireEventActor }, ops.push),
   );
+  // Antes de `/v1/branch`: aquí basta `manageUsers`, no `manageDevices`.
+  app.use(
+    '/v1/branch/kiosk-link',
+    deviceAuth(db),
+    kioskLinkAdminRouter(db, { publicBaseUrl }),
+  );
   app.use('/v1/branch', deviceAuth(db), branchRouter(db, notifier));
+  app.use(
+    '/v1/kiosk-link',
+    kioskLinkPublicRouter(db, {
+      throttle: kioskLinkThrottle,
+      orderThrottle: kioskOrderThrottle,
+      notifier,
+      push: ops?.push,
+    }),
+  );
   // Sin `requireActivePlan`: un plan vencido se reactiva con un código.
   app.use('/v1/coupons', deviceAuth(db), couponsRouter(db, couponThrottle, notifier));
   // Sin `requireActivePlan`: recuperar el PIN no depende del plan.

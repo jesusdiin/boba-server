@@ -39,6 +39,7 @@ const CHANNELS: Readonly<Record<string, string>> = {
   messenger: 'Messenger',
   whatsapp: 'WhatsApp',
   kiosk: 'Kiosco',
+  link: 'Enlace',
 };
 
 const UNITS: Readonly<Record<string, string>> = { kg: 'kg', liter: 'L', piece: 'pz' };

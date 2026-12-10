@@ -30,6 +30,8 @@ export function setupTestApp({
   pushSender = new FakePushSender(),
   pushRegistrations = 1000,
   accessRequests = 1000,
+  kioskLinkRequests = 1000,
+  kioskOrderRequests = 1000,
 }: {
   billing?: BillingConfig;
   requireEventActor?: boolean;
@@ -40,6 +42,10 @@ export function setupTestApp({
   pushRegistrations?: number;
   /// Solicitudes de acceso por IP antes del freno.
   accessRequests?: number;
+  /// Peticiones del enlace público del kiosco por IP antes del freno.
+  kioskLinkRequests?: number;
+  /// Pedidos del enlace por IP antes del freno.
+  kioskOrderRequests?: number;
 } = {}) {
   const db = createDb(process.env.DATABASE_URL ?? '');
   const logger = pino({ level: 'silent' });
@@ -64,6 +70,8 @@ export function setupTestApp({
       push: pushSender ?? undefined,
     },
     pushThrottle: new MemoryThrottle(pushRegistrations),
+    kioskLinkThrottle: new MemoryThrottle(kioskLinkRequests),
+    kioskOrderThrottle: new MemoryThrottle(kioskOrderRequests),
     access: {
       origins: [LANDING_ORIGIN],
       notifyEmail: 'avisos@boba.test',
@@ -92,7 +100,7 @@ export function setupTestApp({
         'branch_sales, branch_cash_movements, branch_supply_movements, branch_shifts, ' +
         'branch_incoming_orders, branch_products, branch_product_modifier_groups, ' +
         'branch_modifier_options, branch_modifier_groups, branch_categories, ' +
-        'branch_supplies, branch_users, events, media, device_pairing_codes, devices, ' +
+        'branch_supplies, branch_users, events, media, device_pairing_codes, kiosk_links, devices, ' +
         'branches, billing_events, owner_accounts, email_codes, coupon_redemptions, coupons, rate_limits, push_tokens, push_campaigns, access_requests, organizations, operator_audit, operator_sessions, ' +
         'operators RESTART IDENTITY CASCADE',
     );

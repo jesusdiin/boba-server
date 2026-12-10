@@ -52,6 +52,7 @@ model Organization {
 
   branches          Branch[]
   devices           Device[]
+  kioskLinks        KioskLink[]
   events            Event[]
   media             Media[]
   billingEvents     BillingEvent[]
@@ -113,6 +114,7 @@ model Branch {
   organization Organization        @relation(fields: [organizationId], references: [id])
   devices      Device[]
   pairingCodes DevicePairingCode[]
+  kioskLink    KioskLink?
   events       Event[]
   states       AggregateState[]
   shiftAliases ShiftAlias[]
@@ -165,10 +167,36 @@ model Device {
   organization Organization @relation(fields: [organizationId], references: [id])
   branch       Branch       @relation(fields: [branchId], references: [id])
   events       Event[]
+  kioskLink    KioskLink?
 
   @@unique([branchId, folioPrefix])
   @@index([branchId])
   @@map("devices")
+}
+
+/// Enlace público del kiosco de una sucursal (una fila por sucursal). El
+/// dispositivo "Enlace web" firma los pedidos que llegan por el enlace; no se
+/// empareja, su token nunca se entrega.
+model KioskLink {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  branchId       String    @unique @map("branch_id") @db.Uuid
+  /// Token público aleatorio que va en la URL. No da acceso a datos de admin.
+  token          String    @unique
+  enabled        Boolean   @default(false)
+  deviceId       String    @unique @map("device_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  rotatedAt      DateTime? @map("rotated_at") @db.Timestamptz(3)
+  /// Día de negocio (YYYY-MM-DD, zona de la sucursal) del último pedido numerado.
+  folioDate      String?   @map("folio_date")
+  /// Último número de folio del día `folioDate`.
+  folioLast      Int       @default(0) @map("folio_last")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  branch       Branch       @relation(fields: [branchId], references: [id])
+  device       Device       @relation(fields: [deviceId], references: [id])
+
+  @@map("kiosk_links")
 }
 
 model DevicePairingCode {

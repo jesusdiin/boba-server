@@ -66,7 +66,8 @@ export function branchRouter(db: Db, notifier: BranchNotifier = noopNotifier): R
   router.get('/devices', async (req, res) => {
     const device = requireDevice(req.device);
     const devices = await db.device.findMany({
-      where: { branchId: device.branchId },
+      // El "Enlace web" del kiosco no es un equipo que el admin administre.
+      where: { branchId: device.branchId, kioskLink: { is: null } },
       orderBy: { createdAt: 'asc' },
       select: {
         id: true,

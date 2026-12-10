@@ -114,7 +114,10 @@ export async function ensureCanAddDevice(
   const entitlements = entitlementsOf(org, new Date());
   if (entitlements.state === 'lapsed')
     throw subscriptionInactive(entitlements, organizationId);
-  const used = await db.device.count({ where: { organizationId, revokedAt: null } });
+  // El "Enlace web" del kiosco no es un equipo: no cuenta para el plan.
+  const used = await db.device.count({
+    where: { organizationId, revokedAt: null, kioskLink: { is: null } },
+  });
   if (used >= entitlements.limits.devices) {
     throw planLimit('devices', entitlements.limits.devices, used);
   }
