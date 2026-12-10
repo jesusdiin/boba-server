@@ -4,7 +4,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
 import { ensureKioskLink } from '../src/kioskLink.js';
-import { envelope, setupTestApp, userCreated } from './helpers.js';
+import { envelope, LANDING_ORIGIN, setupTestApp, userCreated } from './helpers.js';
 
 const t = setupTestApp();
 
@@ -112,7 +112,7 @@ describe('enlace público del kiosco (/v1/branch/kiosk-link y /v1/kiosk-link)', 
     const on = await admin.put('/', { enabled: true });
     expect(on.status).toBe(200);
     expect(on.body.enabled).toBe(true);
-    expect(on.body.url).toMatch(/\/m\/[A-Za-z0-9_-]{32}$/);
+    expect(on.body.url).toMatch(/\/pedir\/[A-Za-z0-9_-]{32}$/);
 
     const me = await t.db.device.findUniqueOrThrow({ where: { id: a.deviceId } });
     const link = await t.db.kioskLink.findUniqueOrThrow({
@@ -138,7 +138,7 @@ describe('enlace público del kiosco (/v1/branch/kiosk-link y /v1/kiosk-link)', 
     const a = await businessWithAdmin();
     const admin = adminCall(a.token, a.adminId);
     const { url } = (await admin.put('/', { enabled: true })).body;
-    const token = url.split('/m/')[1];
+    const token = url.split('/pedir/')[1];
 
     expect((await request(t.app).get(`/v1/kiosk-link/${token}/menu`)).status).toBe(200);
 
@@ -153,7 +153,7 @@ describe('enlace público del kiosco (/v1/branch/kiosk-link y /v1/kiosk-link)', 
     await t.push(a.token, catalog());
     const { url } = (await adminCall(a.token, a.adminId).put('/', { enabled: true }))
       .body;
-    const token = url.split('/m/')[1];
+    const token = url.split('/pedir/')[1];
 
     const res = await request(t.app).get(`/v1/kiosk-link/${token}/menu`);
     expect(res.status).toBe(200);
@@ -170,12 +170,12 @@ describe('enlace público del kiosco (/v1/branch/kiosk-link y /v1/kiosk-link)', 
     const a = await businessWithAdmin();
     const admin = adminCall(a.token, a.adminId);
     const first = (await admin.put('/', { enabled: true })).body.url as string;
-    const oldToken = first.split('/m/')[1]!;
+    const oldToken = first.split('/pedir/')[1]!;
 
     const rotated = await admin.post('/rotate');
     expect(rotated.status).toBe(200);
     expect(rotated.body.rotatedAt).not.toBeNull();
-    const newToken = (rotated.body.url as string).split('/m/')[1]!;
+    const newToken = (rotated.body.url as string).split('/pedir/')[1]!;
     expect(newToken).not.toBe(oldToken);
 
     expect((await request(t.app).get(`/v1/kiosk-link/${oldToken}/menu`)).status).toBe(
@@ -203,7 +203,7 @@ describe('enlace público del kiosco (/v1/branch/kiosk-link y /v1/kiosk-link)', 
     await t.push(a.token, catalog({ photoId }));
     const { url } = (await adminCall(a.token, a.adminId).put('/', { enabled: true }))
       .body;
-    const token = url.split('/m/')[1];
+    const token = url.split('/pedir/')[1];
 
     const ok = await request(t.app).get(`/v1/kiosk-link/${token}/photos/${photoId}`);
     expect(ok.status).toBe(200);
@@ -244,5 +244,21 @@ describe('enlace público del kiosco (/v1/branch/kiosk-link y /v1/kiosk-link)', 
       code: 'plan_limit',
       details: { limit: 'devices', max: 3, used: 3 },
     });
+  });
+
+  it('solo el origen de la landing puede llamar a las rutas públicas del enlace', async () => {
+    const preflight = await request(t.app)
+      .options('/v1/kiosk-link/x/orders')
+      .set('origin', LANDING_ORIGIN)
+      .set('access-control-request-method', 'POST')
+      .set('access-control-request-headers', 'content-type');
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe(LANDING_ORIGIN);
+
+    const menu = await request(t.app).get('/v1/kiosk-link/x/menu').set('origin', LANDING_ORIGIN);
+    expect(menu.headers['access-control-allow-origin']).toBe(LANDING_ORIGIN);
+
+    const other = await request(t.app).get('/v1/kiosk-link/x/menu').set('origin', 'https://evil.test');
+    expect(other.status).toBe(403);
   });
 });

@@ -41,12 +41,12 @@ const Env = z.object({
         .map((o) => o.trim())
         .filter(Boolean),
     ),
-  /// Origen público de la API (sin barra final). Con él se arma la URL del
-  /// enlace del kiosco que ve el admin en Ajustes.
-  PUBLIC_BASE_URL: z
+  /// Origen de la landing donde vive la vista del cliente (`/pedir/<token>`).
+  /// Con él se arma la URL del enlace del kiosco que ve el admin en Ajustes.
+  PUBLIC_LINK_BASE_URL: z
     .string()
     .url()
-    .default('https://bobaserver.diino.mx')
+    .default('https://boba.diino.mx')
     .transform((v) => v.replace(/\/+$/, '')),
   /// A quién llega el aviso de cada solicitud de acceso.
   ACCESS_NOTIFY_EMAIL: z.string().email().default('bobapos@diino.mx'),

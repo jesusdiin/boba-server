@@ -44,7 +44,7 @@ export interface AppDeps {
   signupEnabled?: boolean;
   signupThrottle?: Throttle;
   /// Origen público de la API: con él se arma la URL del enlace del kiosco.
-  publicBaseUrl?: string;
+  publicLinkBaseUrl?: string;
   /// Freno de peticiones del enlace público del kiosco (por IP).
   kioskLinkThrottle?: Throttle;
   /// Pedidos del enlace por IP: 10 por hora por defecto.
@@ -87,7 +87,7 @@ export function createApp({
   notifier = noopNotifier,
   signupEnabled = true,
   signupThrottle,
-  publicBaseUrl = 'http://localhost:4000',
+  publicLinkBaseUrl = 'https://boba.diino.mx',
   kioskLinkThrottle = new MemoryThrottle(300, 15 * 60 * 1000),
   kioskOrderThrottle = new MemoryThrottle(10, 60 * 60 * 1000),
   billing = {},
@@ -154,11 +154,13 @@ export function createApp({
   app.use(
     '/v1/branch/kiosk-link',
     deviceAuth(db),
-    kioskLinkAdminRouter(db, { publicBaseUrl }),
+    kioskLinkAdminRouter(db, { publicLinkBaseUrl }),
   );
   app.use('/v1/branch', deviceAuth(db), branchRouter(db, notifier));
+  // La vista del cliente vive en la landing: solo su origen puede llamar.
   app.use(
     '/v1/kiosk-link',
+    landingCors(access.origins ?? []),
     kioskLinkPublicRouter(db, {
       throttle: kioskLinkThrottle,
       orderThrottle: kioskOrderThrottle,

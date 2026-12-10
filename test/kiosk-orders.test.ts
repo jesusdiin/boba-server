@@ -70,7 +70,7 @@ async function openLink() {
   const cat = catalog();
   await t.push(a.token, cat.events);
   const on = await enable(a.token, a.adminId);
-  const token = (on.body.url as string).split('/m/')[1]!;
+  const token = (on.body.url as string).split('/pedir/')[1]!;
   return { ...a, ids: cat.ids, linkToken: token };
 }
 
@@ -180,7 +180,7 @@ describe('pedidos desde el enlace público (POST /v1/kiosk-link/:token/orders)',
       .set('authorization', `Bearer ${device.token}`)
       .set('x-boba-user', admin.aggregateId)
       .send({ enabled: true });
-    const token = (on.body.url as string).split('/m/')[1]!;
+    const token = (on.body.url as string).split('/pedir/')[1]!;
     const first = await request(limited.app).post(`/v1/kiosk-link/${token}/orders`).send(order('p-taro'));
     expect(first.status).toBe(201);
     const second = await request(limited.app).post(`/v1/kiosk-link/${token}/orders`).send(order('p-taro'));

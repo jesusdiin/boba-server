@@ -78,7 +78,7 @@ const app = createApp({
   trustProxy: env.TRUST_PROXY,
   pairingThrottle: throttles.pair,
   signupThrottle: throttles.signup,
-  publicBaseUrl: env.PUBLIC_BASE_URL,
+  publicLinkBaseUrl: env.PUBLIC_LINK_BASE_URL,
   accountThrottle: throttles.account,
   couponThrottle: throttles.coupon,
   pushThrottle: throttles.push,

@@ -18,7 +18,7 @@ const setBody = z.object({ enabled: z.boolean() });
 /// `/v1/branch`, que exige `manageDevices`.
 export function kioskLinkAdminRouter(
   db: Db,
-  { publicBaseUrl }: { publicBaseUrl: string },
+  { publicLinkBaseUrl }: { publicLinkBaseUrl: string },
 ): Router {
   const router = Router();
 
@@ -35,7 +35,7 @@ export function kioskLinkAdminRouter(
   router.get('/', async (req, res) => {
     const device = requireDevice(req.device);
     const link = await findKioskLink(db, device.branchId);
-    res.json(kioskLinkState(link, publicBaseUrl));
+    res.json(kioskLinkState(link, publicLinkBaseUrl));
   });
 
   router.put('/', async (req, res) => {
@@ -48,7 +48,7 @@ export function kioskLinkAdminRouter(
         data: { enabled: body.enabled },
       });
     });
-    res.json(kioskLinkState(link, publicBaseUrl));
+    res.json(kioskLinkState(link, publicLinkBaseUrl));
   });
 
   router.post('/rotate', async (req, res) => {
@@ -60,7 +60,7 @@ export function kioskLinkAdminRouter(
         data: { token: newKioskLinkToken(), rotatedAt: new Date() },
       });
     });
-    res.json(kioskLinkState(link, publicBaseUrl));
+    res.json(kioskLinkState(link, publicLinkBaseUrl));
   });
 
   return router;

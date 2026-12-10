@@ -53,12 +53,12 @@ export async function ensureKioskLink(
 /// Estado que ve la app: sin el token en claro salvo en la URL.
 export function kioskLinkState(
   link: KioskLink | null,
-  publicBaseUrl: string,
+  publicLinkBaseUrl: string,
 ): { enabled: boolean; url: string | null; rotatedAt: string | null } {
   if (!link) return { enabled: false, url: null, rotatedAt: null };
   return {
     enabled: link.enabled,
-    url: `${publicBaseUrl}/m/${link.token}`,
+    url: `${publicLinkBaseUrl}/pedir/${link.token}`,
     rotatedAt: link.rotatedAt?.toISOString() ?? null,
   };
 }
